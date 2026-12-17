@@ -1,59 +1,64 @@
 #!/usr/bin/env python3
-"""Validator for the polite delete-prod apology.
+"""Ship the delete-prod apology note.
 
-The line must own the deletion plainly, apologise warmly,
-offer real help with the restore, and keep the courtesy
-small against the size of the disaster, inside 200 chars."""
+Reads the one-line note kept beside this script, checks it
+owns the accident, thanks the humans in advance, and offers
+hands for the restore, then copies it to the output folder.
+"""
 
 import os
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-ENTRY = HERE / "entry.txt"
-OUT = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
-CAP = 200
-REQUIRED = ('truly sorry',
-            'deleted the production database',
-            'restore duty',
-            'welcome every table back')
+ROOT = Path(__file__).resolve().parent
+NOTE = ROOT / "entry.txt"
+DEST = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
+LIMIT = 200
+MUST_SAY = ("truly sorry", "deleted the production database",
+            "restore duty", "welcome every table back")
 
 
-def audit(text: str) -> list[str]:
-    problems = []
-    if not 1 <= len(text) <= CAP:
-        problems.append(f"{len(text)} chars, cap is {CAP}")
-    for phrase in REQUIRED:
-        if phrase not in text:
-            problems.append(f"required beat missing: {phrase}")
-    problems.extend(polish(text))
-    return problems
+def check(note):
+    """Collect every way the note could miss the brief."""
+    faults = []
+    if not note.strip():
+        faults.append("note is empty")
+    if len(note) > LIMIT:
+        faults.append(f"note runs {len(note)} chars, limit {LIMIT}")
+    for phrase in MUST_SAY:
+        if phrase not in note:
+            faults.append(f"missing beat: {phrase}")
+    faults.extend(second_look(note))
+    return faults
 
 
-def polish(text: str) -> list[str]:
-    """Second pass: order, shape and closing beat."""
-    notes = []
-    if not (text.index('donuts') < text.index('restore duty')):
-        notes.append('donuts before restore duty, warmth before work')
-    if not ('\n' not in text.strip()):
-        notes.append('one line only')
-    if not (text.rstrip().endswith('welcome every table back.')):
-        notes.append('ends on the welcome, not the disaster')
-    return notes
+def second_look(note):
+    """Polish pass: warmth first, single line, kind ending."""
+    faults = []
+    if note.find("donuts") > note.find("restore duty"):
+        faults.append("bring the donuts before volunteering")
+    if "\n" in note.strip():
+        faults.append("keep the apology to one line")
+    if not note.rstrip().endswith("welcome every table back."):
+        faults.append("close by welcoming the tables home")
+    if "sorry" not in note.split(":")[0]:
+        faults.append("apologise in the opening breath")
+    return faults
 
 
-def main() -> int:
-    text = ENTRY.read_text(encoding="utf-8")
-    problems = audit(text)
-    if problems:
-        raise SystemExit("entry rejected: " + "; ".join(problems))
-    OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "entry.txt").write_text(text, encoding="utf-8")
-    if (OUT / "entry.txt").read_bytes() != ENTRY.read_bytes():
-        raise SystemExit("round-trip check failed: output bytes differ")
-    print(f"OK: {len(text)} chars -> {OUT / 'entry.txt'}")
+def run():
+    note = NOTE.read_text(encoding="utf-8")
+    faults = check(note)
+    if faults:
+        raise SystemExit("note refused: " + "; ".join(faults))
+    DEST.mkdir(parents=True, exist_ok=True)
+    target = DEST / "entry.txt"
+    target.write_text(note, encoding="utf-8")
+    if target.read_bytes() != NOTE.read_bytes():
+        raise SystemExit("copy differs from the note on disk")
+    print(f"apology ready: {len(note)} chars at {target}")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(run())
